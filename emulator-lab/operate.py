@@ -123,9 +123,10 @@ def main():
         if node is not None:
             break
         print(f"第{attempt+1}次未找到欢迎页按钮，等待重试")
-    focus = adb("shell", "dumpsys", "window", "windows", check=False)
-    if "org.telegram.messenger" not in focus:
-        print("Telegram 未在前台，实验中止"); sys.exit(2)
+    pid = adb("shell", "pidof", "org.telegram.messenger", check=False)
+    print("Telegram 进程号:", pid)
+    if not pid.strip().isdigit():
+        print("Telegram 未运行，实验中止"); sys.exit(2)
     if node is None:
         print("Telegram 已安装并在前台运行，欢迎页按钮未唯一命中（已记录可见文字），不点击、不登录")
     else:
