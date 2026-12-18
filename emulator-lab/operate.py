@@ -111,7 +111,7 @@ def main():
     import urllib.request
     print("下载 Telegram 官方 APK...")
     # 模拟器是 x86_64，必须用官方 x86 版 APK，普通版是 ARM 的装上也跑不起来
-    urllib.request.urlretrieve("https://telegram.org/dl/android/x86", "telegram.apk")
+    urllib.request.urlretrieve("https://telegram.org/dl/android/apk/x86_64", "telegram.apk")
     print("安装中...")
     print(adb("install", "-r", "telegram.apk"))
     adb("shell", "monkey", "-p", "org.telegram.messenger",
