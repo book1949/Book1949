@@ -165,6 +165,7 @@ def main():
     annotate("notice", "全部操作实验通过：设置点击、时钟点击、Telegram 打开到欢迎页（未登录）")
     try:
         import tour; tour.main()
+        import tool_test
     except SystemExit as e:
         print(f"::notice::巡游结束码 {e.code}")
     print("全部操作实验通过")
