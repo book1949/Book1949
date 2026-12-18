@@ -52,6 +52,19 @@ def find_unique(root, texts):
     print(f"选择器 {texts} 无唯一命中，停止点击")
     return None
 
+def find_first_unique(root, candidates):
+    """按优先级逐个候选单独找：每个候选必须唯一命中才算数。
+
+    不能把多个不同条目放进同一次查找——它们同时出现在同一屏时，
+    唯一性检查必然命中多个而误停（第3、4次运行 exit 2 的原因）。
+    """
+    for cand in candidates:
+        node = find_unique(root, [cand])
+        if node is not None:
+            print(f"选中候选: {cand}")
+            return node
+    return None
+
 def tap_node(node, label):
     b = node.get("bounds")  # [x1,y1][x2,y2]
     nums = [int(n) for n in b.replace("][", ",").strip("[]").split(",")]
@@ -68,7 +81,7 @@ def main():
     time.sleep(3)
     root = dump_tree("settings_before")
     screenshot("settings_before")
-    node = find_unique(root, ["Network & internet", "网络和互联网", "Connected devices", "已连接的设备"])
+    node = find_first_unique(root, ["Network & internet", "网络和互联网", "Connected devices", "已连接的设备"])
     if node is None:
         print("设置页未找到唯一目标，实验中止（安全门生效）"); sys.exit(2)
     tap_node(node, "设置条目")
@@ -82,7 +95,7 @@ def main():
         "-n", "com.google.android.deskclock/com.android.deskclock.DeskClock")
     time.sleep(3)
     root = dump_tree("clock_before"); screenshot("clock_before")
-    node = find_unique(root, ["Stopwatch", "秒表", "Timer", "计时器"])
+    node = find_first_unique(root, ["Stopwatch", "秒表", "Timer", "计时器"])
     if node is None:
         print("时钟页未找到唯一标签，实验中止（安全门生效）"); sys.exit(2)
     tap_node(node, "时钟标签")
