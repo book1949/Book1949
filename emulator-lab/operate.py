@@ -24,19 +24,33 @@ def screenshot(name):
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f, check=True)
 
 def find_unique(root, texts):
-    """按文字找可点击节点；必须恰好命中一个，否则返回 None 并说明。"""
-    hits = []
-    for node in root.iter("node"):
-        t = (node.get("text") or "") + (node.get("content-desc") or "")
-        if any(x.lower() in t.lower() for x in texts) and node.get("bounds"):
-            hits.append(node)
-    # 优先可点击的
-    clickable = [h for h in hits if h.get("clickable") == "true"]
-    pool = clickable or hits
-    if len(pool) != 1:
-        print(f"选择器 {texts} 命中 {len(pool)} 个（要求恰好1个），停止点击")
-        return None
-    return pool[0]
+    """按文字找节点：先精确匹配，再包含匹配；按 bounds 去重后必须恰好一个。"""
+    nodes = [n for n in root.iter("node") if n.get("bounds")]
+    print("页面可见文字:", sorted({(n.get("text") or n.get("content-desc") or "").strip()
+                                  for n in nodes if (n.get("text") or n.get("content-desc"))})[:60])
+    for exact in (True, False):
+        hits = []
+        for node in nodes:
+            t = (node.get("text") or "").strip()
+            d = (node.get("content-desc") or "").strip()
+            ok = any(t.lower() == x.lower() or d.lower() == x.lower() for x in texts) if exact \
+                else any(x.lower() in t.lower() or x.lower() in d.lower() for x in texts)
+            if ok:
+                hits.append(node)
+        # 同一位置的重复节点（标题/摘要父子）按 bounds 去重，保留面积最小的
+        by_bounds = {}
+        for h in hits:
+            by_bounds.setdefault(h.get("bounds"), h)
+        pool = list(by_bounds.values())
+        clickable = [h for h in pool if h.get("clickable") == "true"]
+        pool = clickable or pool
+        if len(pool) == 1:
+            return pool[0]
+        if pool:
+            print(f"选择器 {texts} {'精确' if exact else '包含'}命中 {len(pool)} 个: "
+                  f"{[(p.get('text'), p.get('bounds')) for p in pool]}")
+    print(f"选择器 {texts} 无唯一命中，停止点击")
+    return None
 
 def tap_node(node, label):
     b = node.get("bounds")  # [x1,y1][x2,y2]
