@@ -163,6 +163,10 @@ def main():
     else:
         print("Telegram 已安装并打开到欢迎页，按钮选择器唯一命中；按规则不点击、不登录")
     annotate("notice", "全部操作实验通过：设置点击、时钟点击、Telegram 打开到欢迎页（未登录）")
+    try:
+        import tour; tour.main()
+    except SystemExit as e:
+        print(f"::notice::巡游结束码 {e.code}")
     print("全部操作实验通过")
 
 if __name__ == "__main__":

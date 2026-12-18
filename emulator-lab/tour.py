@@ -68,6 +68,7 @@ def main():
     print("\n".join(results))
     ok = sum("成功" in r for r in results)
     print(f"巡练完成: {ok}/{len(APPS)} 个App操作成功")
+    print("::notice::巡游结果 " + " | ".join(results))
 
 if __name__ == "__main__":
     main()
