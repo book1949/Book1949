@@ -110,7 +110,8 @@ def main():
     # 3) 安装官方 Telegram APK，只打开到欢迎页验证选择器，不登录、不输入任何账号信息
     import urllib.request
     print("下载 Telegram 官方 APK...")
-    urllib.request.urlretrieve("https://telegram.org/dl/android/apk", "telegram.apk")
+    # 模拟器是 x86_64，必须用官方 x86 版 APK，普通版是 ARM 的装上也跑不起来
+    urllib.request.urlretrieve("https://telegram.org/dl/android/x86", "telegram.apk")
     print("安装中...")
     print(adb("install", "-r", "telegram.apk"))
     adb("shell", "monkey", "-p", "org.telegram.messenger",
