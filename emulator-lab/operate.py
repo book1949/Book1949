@@ -106,6 +106,21 @@ def main():
     time.sleep(2)
     dump_tree("clock_after"); screenshot("clock_after")
     print("时钟标签点击完成，已截图验证")
+
+    # 3) 安装官方 Telegram APK，只打开到欢迎页验证选择器，不登录、不输入任何账号信息
+    import urllib.request
+    print("下载 Telegram 官方 APK...")
+    urllib.request.urlretrieve("https://telegram.org/dl/android/apk", "telegram.apk")
+    print("安装中...")
+    print(adb("install", "-r", "telegram.apk"))
+    adb("shell", "monkey", "-p", "org.telegram.messenger",
+        "-c", "android.intent.category.LAUNCHER", "1", check=False)
+    time.sleep(6)
+    root = dump_tree("telegram_welcome"); screenshot("telegram_welcome")
+    node = find_first_unique(root, ["Start Messaging", "开始聊天", "Continue", "继续"])
+    if node is None:
+        print("Telegram 欢迎页未找到唯一按钮，实验中止（安全门生效）"); sys.exit(2)
+    print("Telegram 已安装并打开到欢迎页，按钮选择器唯一命中；按规则不点击、不登录")
     print("全部操作实验通过")
 
 if __name__ == "__main__":
