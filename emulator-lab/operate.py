@@ -90,10 +90,14 @@ def main():
     print("设置页点击完成，已截图验证")
 
     # 2) 打开时钟，点击底部标签（闹钟/秒表等）
-    adb("shell", "am", "start", "-a", "android.intent.action.MAIN",
-        "-c", "android.intent.category.LAUNCHER",
-        "-n", "com.google.android.deskclock/com.android.deskclock.DeskClock")
-    time.sleep(3)
+    pkgs = adb("shell", "pm", "list", "packages")
+    clock_pkg = next((p for p in ("com.google.android.deskclock", "com.android.deskclock")
+                      if f"package:{p}" in pkgs), None)
+    print("时钟包名:", clock_pkg)
+    if clock_pkg is None:
+        print("模拟器未装时钟应用，实验中止"); sys.exit(2)
+    adb("shell", "monkey", "-p", clock_pkg, "-c", "android.intent.category.LAUNCHER", "1", check=False)
+    time.sleep(4)
     root = dump_tree("clock_before"); screenshot("clock_before")
     node = find_first_unique(root, ["Stopwatch", "秒表", "Timer", "计时器"])
     if node is None:
