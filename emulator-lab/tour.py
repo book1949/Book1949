@@ -7,10 +7,10 @@ import subprocess, time, xml.etree.ElementTree as ET
 APPS = [
     ("设置", "com.android.settings", ["Network & internet", "Connected devices", "Apps"]),
     ("时钟", None, ["Stopwatch", "Timer", "Alarm"]),  # 包名运行时检测
-    ("日历", "com.google.android.calendar", ["Search", "Today"]),
-    ("联系人", "com.google.android.contacts", ["Create contact", "Search contacts"]),
-    ("文件", "com.google.android.documentsui", ["Downloads", "Images", "Documents"]),
-    ("浏览器", "com.android.chrome", []),
+    ("日历", ["com.google.android.calendar","com.android.calendar"], ["Search", "Today"]),
+    ("联系人", ["com.google.android.contacts","com.android.contacts"], ["Create contact", "Search contacts"]),
+    ("文件", ["com.google.android.documentsui","com.android.documentsui"], ["Downloads", "Images", "Documents"]),
+    ("浏览器", ["com.android.chrome","com.android.browser","org.chromium.webview_shell"], []),
 ]
 
 def adb(*args, check=False):
@@ -47,8 +47,9 @@ def main():
     results = []
     for label, pkg, targets in APPS:
         if pkg is None:
-            pkg = next((p for p in ("com.google.android.deskclock", "com.android.deskclock")
-                        if f"package:{p}" in pkgs), None)
+            pkg = ("com.google.android.deskclock", "com.android.deskclock")
+        if isinstance(pkg, (list, tuple)):
+            pkg = next((p for p in pkg if f"package:{p}" in pkgs), None)
         if not pkg or f"package:{pkg}" not in pkgs:
             results.append(f"{label}: 未安装，跳过"); continue
         adb("shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1")
