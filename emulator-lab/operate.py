@@ -8,6 +8,15 @@
 """
 import subprocess, sys, time, xml.etree.ElementTree as ET
 
+def annotate(kind, message):
+    """发 GitHub Actions 注解（::notice::/::error::）。
+
+    注解会出现在运行摘要页，未登录也能看——这样关键日志不用登录
+    GitHub 就能同步给用户和 Muse，不再靠猜退出码。
+    """
+    text = str(message).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::{kind}::{text[:900]}", flush=True)
+
 def adb(*args, check=True):
     r = subprocess.run(["adb", *args], capture_output=True, text=True)
     if check and r.returncode != 0:
@@ -113,25 +122,47 @@ def main():
     # 模拟器是 x86_64，必须用官方 x86 版 APK，普通版是 ARM 的装上也跑不起来
     urllib.request.urlretrieve("https://telegram.org/dl/android/apk/x86_64", "telegram.apk")
     print("安装中...")
-    print(adb("install", "-r", "telegram.apk"))
-    adb("shell", "monkey", "-p", "org.telegram.messenger",
+    install_out = adb("install", "-r", "telegram.apk", check=False)
+    print(install_out)
+    annotate("notice", f"Telegram 安装结果: {install_out}")
+    # 官网直装版包名是 org.telegram.messenger.web，Google Play 版才是
+    # org.telegram.messenger（Telegram 官方 reproducible-builds 页）。
+    # 第7-10次失败真因就是写死了 Play 版包名：装的是 .web 版，
+    # 却去启动/查进程 org.telegram.messenger，必然查不到。
+    pkgs = adb("shell", "pm", "list", "packages")
+    tg_pkg = next((p for p in ("org.telegram.messenger.web", "org.telegram.messenger")
+                   if f"package:{p}" in pkgs), None)
+    print("Telegram 包名:", tg_pkg)
+    annotate("notice", f"Telegram 实际包名: {tg_pkg}")
+    if tg_pkg is None:
+        annotate("error", "Telegram 未装上（pm list 里没有 telegram 包），实验中止")
+        print("Telegram 未装上，实验中止"); sys.exit(2)
+    adb("shell", "monkey", "-p", tg_pkg,
         "-c", "android.intent.category.LAUNCHER", "1", check=False)
     node = None
+    visible = []
     for attempt in range(3):
         time.sleep(5)
         root = dump_tree("telegram_welcome"); screenshot("telegram_welcome")
+        visible = sorted({(n.get("text") or n.get("content-desc") or "").strip()
+                          for n in root.iter("node")
+                          if (n.get("text") or n.get("content-desc"))})[:40]
         node = find_first_unique(root, ["Start Messaging", "开始聊天", "Continue", "继续", "Start"])
         if node is not None:
             break
         print(f"第{attempt+1}次未找到欢迎页按钮，等待重试")
-    pid = adb("shell", "pidof", "org.telegram.messenger", check=False)
+    pid = adb("shell", "pidof", tg_pkg, check=False)
     print("Telegram 进程号:", pid)
-    if not pid.strip().isdigit():
+    annotate("notice", f"Telegram 进程号: {pid or '无'}；欢迎页可见文字: {visible}")
+    # pidof 可能返回多个进程号（空格分隔），只要有数字就算在运行
+    if not any(tok.isdigit() for tok in pid.split()):
+        annotate("error", f"Telegram 未运行（包名 {tg_pkg}，pidof 无结果），实验中止")
         print("Telegram 未运行，实验中止"); sys.exit(2)
     if node is None:
         print("Telegram 已安装并在前台运行，欢迎页按钮未唯一命中（已记录可见文字），不点击、不登录")
     else:
         print("Telegram 已安装并打开到欢迎页，按钮选择器唯一命中；按规则不点击、不登录")
+    annotate("notice", "全部操作实验通过：设置点击、时钟点击、Telegram 打开到欢迎页（未登录）")
     print("全部操作实验通过")
 
 if __name__ == "__main__":
