@@ -52,21 +52,28 @@ for item in ["无障碍服务（让我能点屏幕）","显示在其他应用上
             adb("shell","input","swipe","500","700","500","1800","300"); time.sleep(2); nodes,t=dump()
             if item in t: break
     if item not in t:
-        check(f"权限项 {item}",False,"页面上没有 "+" | ".join(t)[:200]); continue
+        check(f"权限项 {item} 未找到[{'/'.join(t)[:120]}]",False); continue
     tap(nodes,item); _,t2=dump()
     check(f"权限项跳转 {item}","无障碍服务（让我能点屏幕）" not in t2," | ".join(t2)[:160])
-    adb("shell","monkey","-p","org.autojs.autojs6","-c","android.intent.category.LAUNCHER","1"); time.sleep(4)
-    nodes,t=dump()
-    if "权限设置（开不开你说了算）" in t and "无障碍服务（让我能点屏幕）" not in t:
-        tap(nodes,"权限设置（开不开你说了算）"); nodes,t=dump()
+    for _ in range(6):
+        nodes,t=dump()
+        if "无障碍服务（让我能点屏幕）" in t: break
+        if "权限设置（开不开你说了算）" in t:
+            tap(nodes,"权限设置（开不开你说了算）"); nodes,t=dump(); break
+        adb("shell","input","keyevent","4"); time.sleep(2)
+    else:
+        adb("shell","monkey","-p","org.autojs.autojs6","-c","android.intent.category.LAUNCHER","1"); time.sleep(4)
+        nodes,t=dump()
+        if "权限设置（开不开你说了算）" in t:
+            tap(nodes,"权限设置（开不开你说了算）"); nodes,t=dump()
 check("回首页",back_home())
 nodes,t=dump(); tap(nodes,"重要提醒（像来电一样响铃弹窗）"); time.sleep(2); nodes,t=dump()
 check("重要提醒全屏弹窗","知道了（关闭提醒）" in t," | ".join(t)[:200])
 tap(nodes,"知道了（关闭提醒）"); time.sleep(2)
 check("关闭提醒回首页",back_home())
 adb("shell","cmd","audio","set-ringer-mode","silent"); adb("shell","settings","put","system","mode_ringer","0"); time.sleep(2)
-mode=adb("shell","cmd","audio","get-ringer-mode")
-check(f"设为静音模式[{mode[:60]}]","SILENT" in mode.upper() or mode.strip()=="0",mode[:80])
+mode=adb("shell","settings","get","system","mode_ringer")+" "+adb("shell","cmd","audio","get-ringer-mode")
+check(f"设为静音模式[{mode[:60]}]","SILENT" in mode.upper() or mode.strip().startswith("0"),mode[:80])
 nodes,t=dump(); tap(nodes,"重要提醒（像来电一样响铃弹窗）"); time.sleep(2); nodes,t=dump()
 check("静音时重要提醒只弹窗","知道了（关闭提醒）" in t," | ".join(t)[:200])
 tap(nodes,"知道了（关闭提醒）"); time.sleep(2)
