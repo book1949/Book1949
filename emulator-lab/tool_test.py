@@ -9,7 +9,7 @@ def dump():
     nodes=list(ET.parse("tool.xml").getroot().iter("node"))
     return nodes,[(n.get("text") or "").strip() for n in nodes if (n.get("text") or "").strip()]
 def check(label,cond,detail=""):
-    results.append((label,bool(cond))); print(f"::notice::检查 {label} {'通过' if cond else '失败'} {detail}")
+    results.append((label,bool(cond))); print(f"检查 {label} {'通过' if cond else '失败'} {detail}")
 def tap(nodes,text):
     for n in nodes:
         if (n.get("text") or "").strip()==text:
@@ -70,4 +70,4 @@ check("高级功能打开脚本页",len(t)>3,joined[:300])
 check("高级功能无插件向导","插件安装向导" not in joined)
 check("高级功能无权限向导","Permission wizard" not in joined)
 fails=[r for r in results if not r[1]]
-print(f"::notice::逐项验证汇总 共{len(results)}项 通过{len(results)-len(fails)} 失败{len(fails)} {[f[0] for f in fails]}")
+print("::notice::逐项验证汇总 共%d项 通过%d 失败%d %s || %s"%(len(results),len(results)-len(fails),len(fails),[f[0] for f in fails]," ; ".join(f"{a}={'通过' if b else '失败'}" for a,b in results)))
