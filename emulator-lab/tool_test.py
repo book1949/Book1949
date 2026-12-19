@@ -44,8 +44,15 @@ nodes,t=dump(); tap(nodes,"✦ "+HOME); nodes,t=dump()
 check("开始陪我操作跳转权限页","无障碍服务（让我能点屏幕）" in t," | ".join(t)[:300])
 for item in ["无障碍服务（让我能点屏幕）","显示在其他应用上层（悬浮急停按钮）","所有文件访问（读写脚本文件）","应用权限（相机、麦克风等）","全屏通知（重要事像来电弹窗）","忽略电池优化（后台不被杀掉）"]:
     nodes,t=dump()
+    for _ in range(4):
+        if item in t: break
+        adb("shell","input","swipe","500","1800","500","700","300"); time.sleep(2); nodes,t=dump()
     if item not in t:
-        check(f"权限项 {item}",False,"页面上没有"); continue
+        for _ in range(4):
+            adb("shell","input","swipe","500","700","500","1800","300"); time.sleep(2); nodes,t=dump()
+            if item in t: break
+    if item not in t:
+        check(f"权限项 {item}",False,"页面上没有 "+" | ".join(t)[:200]); continue
     tap(nodes,item); _,t2=dump()
     check(f"权限项跳转 {item}","无障碍服务（让我能点屏幕）" not in t2," | ".join(t2)[:160])
     adb("shell","monkey","-p","org.autojs.autojs6","-c","android.intent.category.LAUNCHER","1"); time.sleep(4)
@@ -57,9 +64,9 @@ nodes,t=dump(); tap(nodes,"重要提醒（像来电一样响铃弹窗）"); time
 check("重要提醒全屏弹窗","知道了（关闭提醒）" in t," | ".join(t)[:200])
 tap(nodes,"知道了（关闭提醒）"); time.sleep(2)
 check("关闭提醒回首页",back_home())
-adb("shell","cmd","audio","set-ringer-mode","silent"); time.sleep(2)
+adb("shell","cmd","audio","set-ringer-mode","silent"); adb("shell","settings","put","system","mode_ringer","0"); time.sleep(2)
 mode=adb("shell","cmd","audio","get-ringer-mode")
-check("设为静音模式","SILENT" in mode.upper(),mode[:80])
+check(f"设为静音模式[{mode[:60]}]","SILENT" in mode.upper() or mode.strip()=="0",mode[:80])
 nodes,t=dump(); tap(nodes,"重要提醒（像来电一样响铃弹窗）"); time.sleep(2); nodes,t=dump()
 check("静音时重要提醒只弹窗","知道了（关闭提醒）" in t," | ".join(t)[:200])
 tap(nodes,"知道了（关闭提醒）"); time.sleep(2)
