@@ -52,7 +52,7 @@ for item in ["无障碍服务（让我能点屏幕）","显示在其他应用上
             adb("shell","input","swipe","500","700","500","1800","300"); time.sleep(2); nodes,t=dump()
             if item in t: break
     if item not in t:
-        check(f"权限项 {item} 未找到[{'/'.join(t)[:120]}]",False); continue
+        check("权限项 %s 未找到[%s]"%(item,"/".join(t)[:120]),False); continue
     tap(nodes,item); _,t2=dump()
     check(f"权限项跳转 {item}","无障碍服务（让我能点屏幕）" not in t2," | ".join(t2)[:160])
     for _ in range(6):
