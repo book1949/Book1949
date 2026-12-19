@@ -7,7 +7,7 @@ data=urllib.request.urlopen(URL,timeout=180).read()
 z=zipfile.ZipFile(io.BytesIO(data)); name=[n for n in z.namelist() if n.endswith('.apk')][0]
 apk=z.read(name); open("musehand.apk","wb").write(apk)
 print(f"::notice::MuseHand下载 {name} {len(apk)}字节 SHA256 {hashlib.sha256(apk).hexdigest()[:16]}")
-print(adb("install","-r","musehand.apk"))
+print("::notice::MuseHand安装结果 "+adb("install","-r","musehand.apk").replace("\n"," "))
 pkgs=[l[8:] for l in adb("shell","pm","list","packages").splitlines() if "autojs" in l]
 print(f"::notice::MuseHand包名 {pkgs}")
 if pkgs:
