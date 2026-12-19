@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """模拟器验证 MuseHand 干净版：下载我们编译的 universal 包安装打开。"""
 import subprocess, time, hashlib, urllib.request, zipfile, io
-URL="https://nightly.link/book1949/AutoJs6/actions/runs/50444041511/release-universal-apk.zip"
+URL="https://nightly.link/book1949/AutoJs6/actions/runs/50473182822/release-universal-apk.zip"
 def adb(*a): return subprocess.run(["adb",*a],capture_output=True,text=True).stdout.strip()
 data=urllib.request.urlopen(URL,timeout=180).read()
 z=zipfile.ZipFile(io.BytesIO(data)); name=[n for n in z.namelist() if n.endswith('.apk')][0]
