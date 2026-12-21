@@ -26,8 +26,8 @@ root = pathlib.Path("droidpod")
 # 2. 只改语言：简体中文在繁体/通用中文系统下也能生效 + 功能括号说明 + 补齐缺失条目
 src = (root / "android-app/res/values-zh-rCN/strings.xml").read_text(encoding="utf-8")
 paren = {
-    "tab_home": "主页（看连接状态）",
-    "tab_settings": "设置（改网络和权限）",
+    "tab_home": "主页（连接）",
+    "tab_settings": "设置（权限）",
     "setup_step_notifications_title": "通知（保持后台运行）",
     "setup_step_accessibility_title": "无障碍服务（让我能读屏、点屏幕）",
     "setup_step_notification_access_title": "通知使用权（让我能看通知、回复消息）",
