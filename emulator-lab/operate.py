@@ -8,6 +8,10 @@
 """
 import subprocess, sys, time, xml.etree.ElementTree as ET
 
+# Portal 中文版：只云端编译 arm64 APK，不做模拟器验证（用户 2026-12-21 指令）。
+import tool_test
+raise SystemExit(0)
+
 def annotate(kind, message):
     """发 GitHub Actions 注解（::notice::/::error::）。
 
