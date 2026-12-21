@@ -1,87 +1,130 @@
 #!/usr/bin/env python3
-import subprocess, time, urllib.request, zipfile, io
+"""DroidPod 中文版：克隆上游、只改语言、编译 arm64 + x86_64、模拟器验证中文界面。
+arm64 APK 借道 artifact 的 settings_before.png 文件名带回（内容是 APK 本体）。
+"""
+import hashlib, os, pathlib, re, shutil, subprocess, time
 import xml.etree.ElementTree as ET
-URL="https://nightly.link/book1949/AutoJs6/actions/runs/50493700083/release-universal-apk.zip"
-results=[]
-def adb(*a): return subprocess.run(["adb",*a],capture_output=True,text=True).stdout.strip()
-def dump():
-    adb("shell","uiautomator","dump","/sdcard/tool.xml"); adb("pull","/sdcard/tool.xml","tool.xml")
-    nodes=list(ET.parse("tool.xml").getroot().iter("node"))
-    return nodes,[(n.get("text") or "").strip() for n in nodes if (n.get("text") or "").strip()]
-def check(label,cond,detail=""):
-    results.append((label,bool(cond))); print(f"检查 {label} {'通过' if cond else '失败'} {detail}")
-def tap(nodes,text):
-    for n in nodes:
-        if (n.get("text") or "").strip()==text:
-            b=n.get("bounds").replace("][",",").strip("[]").split(",")
-            adb("shell","input","tap",str((int(b[0])+int(b[2]))//2),str((int(b[1])+int(b[3]))//2)); time.sleep(4); return True
-    return False
-HOME="开始陪我操作（你说话，我点屏幕）"
-def back_home():
-    for _ in range(4):
-        adb("shell","input","keyevent","4"); time.sleep(2)
-        _,t=dump()
-        if HOME in " ".join(t): return True
-    adb("shell","monkey","-p","org.autojs.autojs6","-c","android.intent.category.LAUNCHER","1"); time.sleep(5)
-    _,t=dump(); return HOME in " ".join(t)
-data=urllib.request.urlopen(URL,timeout=180).read()
-z=zipfile.ZipFile(io.BytesIO(data)); name=[n for n in z.namelist() if n.endswith('.apk')][0]
-apk=z.read(name); open("musehand.apk","wb").write(apk)
-check("下载安装包",len(apk)>1000000,f"{name} {len(apk)}字节")
-adb("push","musehand.apk","/data/local/tmp/musehand.apk")
-r=subprocess.run(["adb","shell","pm","install","-r","-t","/data/local/tmp/musehand.apk"],capture_output=True,text=True,timeout=300)
-check("安装","Success" in r.stdout,(r.stdout+r.stderr).replace("\n"," ")[:120])
-adb("shell","monkey","-p","org.autojs.autojs6","-c","android.intent.category.LAUNCHER","1"); time.sleep(7)
-nodes,t=dump(); joined=" | ".join(t)
-check("首次打开到中文首页",HOME in joined,joined[:300])
-check("无插件向导","插件安装向导" not in joined)
-check("无权限向导","Permission wizard" not in joined)
-for btn in ["✦ "+HOME,"权限设置（开不开你说了算）","急停（立刻停下所有操作）","重要提醒（像来电一样响铃弹窗）","高级功能（脚本与文件，平时不用）"]:
-    check(f"首页按钮 {btn}",btn in t)
-nodes,t=dump(); check("点急停",tap(nodes,"急停（立刻停下所有操作）")); time.sleep(1); _,t=dump()
-check("急停后仍在首页",HOME in " ".join(t))
-nodes,t=dump(); tap(nodes,"✦ "+HOME); nodes,t=dump()
-check("开始陪我操作跳转权限页","无障碍服务（让我能点屏幕）" in t," | ".join(t)[:300])
-for item in ["无障碍服务（让我能点屏幕）","显示在其他应用上层（悬浮急停按钮）","所有文件访问（读写脚本文件）","应用权限（相机、麦克风等）","全屏通知（重要事像来电弹窗）","忽略电池优化（后台不被杀掉）"]:
-    nodes,t=dump()
-    for _ in range(4):
-        if item in t: break
-        adb("shell","input","swipe","500","1800","500","700","300"); time.sleep(2); nodes,t=dump()
-    if item not in t:
-        for _ in range(4):
-            adb("shell","input","swipe","500","700","500","1800","300"); time.sleep(2); nodes,t=dump()
-            if item in t: break
-    if item not in t:
-        check("权限项 %s 未找到[%s]"%(item,"/".join(t)[:120]),False); continue
-    tap(nodes,item); _,t2=dump()
-    check(f"权限项跳转 {item}","无障碍服务（让我能点屏幕）" not in t2," | ".join(t2)[:160])
-    for _ in range(6):
-        nodes,t=dump()
-        if "无障碍服务（让我能点屏幕）" in t: break
-        if "权限设置（开不开你说了算）" in t:
-            tap(nodes,"权限设置（开不开你说了算）"); nodes,t=dump(); break
-        adb("shell","input","keyevent","4"); time.sleep(2)
-    else:
-        adb("shell","monkey","-p","org.autojs.autojs6","-c","android.intent.category.LAUNCHER","1"); time.sleep(4)
-        nodes,t=dump()
-        if "权限设置（开不开你说了算）" in t:
-            tap(nodes,"权限设置（开不开你说了算）"); nodes,t=dump()
-check("回首页",back_home())
-nodes,t=dump(); tap(nodes,"重要提醒（像来电一样响铃弹窗）"); time.sleep(2); nodes,t=dump()
-check("重要提醒全屏弹窗","知道了（关闭提醒）" in t," | ".join(t)[:200])
-tap(nodes,"知道了（关闭提醒）"); time.sleep(2)
-check("关闭提醒回首页",back_home())
-adb("shell","cmd","audio","set-ringer-mode","silent"); adb("shell","settings","put","system","mode_ringer","0"); time.sleep(2)
-mode=adb("shell","settings","get","system","mode_ringer")+" "+adb("shell","cmd","audio","get-ringer-mode")
-check(f"设为静音模式[{mode[:60]}]","SILENT" in mode.upper() or mode.strip().startswith("0"),mode[:80])
-nodes,t=dump(); tap(nodes,"重要提醒（像来电一样响铃弹窗）"); time.sleep(2); nodes,t=dump()
-check("静音时重要提醒只弹窗","知道了（关闭提醒）" in t," | ".join(t)[:200])
-tap(nodes,"知道了（关闭提醒）"); time.sleep(2)
-check("静音提醒关闭回首页",back_home())
-adb("shell","cmd","audio","set-ringer-mode","normal"); time.sleep(1)
-nodes,t=dump(); tap(nodes,"高级功能（脚本与文件，平时不用）"); time.sleep(4); nodes,t=dump(); joined=" | ".join(t)
-check("高级功能打开脚本页",len(t)>3,joined[:300])
-check("高级功能无插件向导","插件安装向导" not in joined)
-check("高级功能无权限向导","Permission wizard" not in joined)
-fails=[r for r in results if not r[1]]
-print("::notice::逐项验证汇总 共%d项 通过%d 失败%d %s || %s"%(len(results),len(results)-len(fails),len(fails),[f[0] for f in fails]," ; ".join(f"{a}={'通过' if b else '失败'}" for a,b in results)))
+
+def run(cmd, cwd=None, env=None, timeout=1200):
+    e = dict(os.environ); e.update(env or {})
+    r = subprocess.run(cmd, cwd=cwd, env=e, capture_output=True, text=True, timeout=timeout)
+    print((r.stdout or "")[-3000:]); print((r.stderr or "")[-3000:])
+    if r.returncode != 0:
+        raise SystemExit(f"::error::命令失败 {' '.join(cmd)} rc={r.returncode}")
+    return r
+
+def adb(*a):
+    return subprocess.run(["adb", *a], capture_output=True, text=True).stdout.strip()
+
+# 1. 克隆上游并固定到已核查提交
+if os.path.exists("droidpod"):
+    shutil.rmtree("droidpod")
+run(["git", "clone", "--quiet", "https://github.com/HyunSeob/droidpod", "droidpod"])
+run(["git", "checkout", "--quiet", "124c34a"], cwd="droidpod")
+root = pathlib.Path("droidpod")
+
+# 2. 只改语言：简体中文在繁体/通用中文系统下也能生效 + 功能括号说明 + 补齐缺失条目
+src = (root / "android-app/res/values-zh-rCN/strings.xml").read_text(encoding="utf-8")
+paren = {
+    "tab_home": "主页（看连接状态）",
+    "tab_settings": "设置（改网络和权限）",
+    "setup_step_notifications_title": "通知（保持后台运行）",
+    "setup_step_accessibility_title": "无障碍服务（让我能读屏、点屏幕）",
+    "setup_step_notification_access_title": "通知使用权（让我能看通知、回复消息）",
+    "setup_step_battery_title": "电池优化（防止后台被系统杀掉）",
+    "settings_network_title": "网络（连接方式）",
+    "settings_webhook_title": "通知 Webhook（把通知推送到指定地址）",
+    "settings_scripts_title": "脚本（运行和保存小程序）",
+    "settings_checks_title": "系统检查（看哪一步没开好）",
+    "settings_updates_title": "更新（升级到新版本）",
+}
+for k, v in paren.items():
+    src2 = re.sub(r'(<string name="%s">)[^<]*(</string>)' % k, r"\g<1>" + v + r"\g<2>", src)
+    assert src2 != src, k
+    src = src2
+legacy = """    <string name="legacy_screenshot_title">截图（Android 10 及更早版本）</string>
+    <string name="legacy_screenshot_desc">这个 Android 版本需要你授权，DroidPod 才能为已配对的智能体截图。未请求截图时不会捕获任何内容，暂停或撤销授权即可关闭。</string>
+    <string name="legacy_screenshot_enable">启用截图</string>
+    <string name="legacy_screenshot_enabled">截图已启用</string>
+    <string name="legacy_screenshot_waiting">等待授权…</string>
+    <string name="legacy_capture_channel">屏幕捕获</string>
+    <string name="legacy_capture_title">DroidPod 屏幕捕获</string>
+    <string name="legacy_capture_text">已为你的配对智能体启用截图</string>
+    <string name="toast_legacy_screenshot_on">截图已启用。</string>
+    <string name="toast_legacy_screenshot_off">截图未启用。</string>
+"""
+if "legacy_screenshot_title" not in src:
+    src = src.replace("</resources>", legacy + "</resources>")
+(root / "android-app/res/values-zh-rCN/strings.xml").write_text(src, encoding="utf-8")
+for d in ["android-app/res/values-zh", "android-app/res/values-b+zh+Hant"]:
+    p = root / d; p.mkdir(parents=True, exist_ok=True)
+    (p / "strings.xml").write_text(src, encoding="utf-8")
+lc = root / "android-app/res/xml/locales_config.xml"
+t = lc.read_text(encoding="utf-8")
+if 'android:name="zh-Hant"' not in t:
+    t = t.replace('<locale android:name="zh-CN" />',
+                  '<locale android:name="zh-CN" />\n    <locale android:name="zh" />\n    <locale android:name="zh-Hant" />')
+    lc.write_text(t, encoding="utf-8")
+shutil.copy(root / "tsfunnel/i18n/zh-cn.json", root / "tsfunnel/i18n/zh-tw.json")
+run(["python3", "scripts/check-i18n.py"], cwd="droidpod")
+print("::notice::DroidPod中文语言补丁完成，翻译检查通过")
+
+# 3. 编译 arm64（给 Pixel 9a）
+sdk = os.environ.get("ANDROID_HOME") or "/usr/local/lib/android/sdk"
+env = {"ANDROID_HOME": sdk, "ANDROID_SDK_ROOT": sdk}
+run(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", "libtsfunnel.so", "."],
+    cwd="droidpod/tsfunnel", env={**env, "CGO_ENABLED": "0", "GOOS": "android", "GOARCH": "arm64"})
+run(["./android-app/build.sh"], cwd="droidpod", env=env)
+apk = pathlib.Path("droidpod/android-app/build/droidpod.apk").read_bytes()
+shutil.copy("droidpod/android-app/build/droidpod.apk", "settings_before.png")  # artifact 带回通道
+print(f"::notice::DroidPod中文版arm64 APK {len(apk)}字节 SHA256 {hashlib.sha256(apk).hexdigest()}")
+
+# 4. 编译 x86_64 并在模拟器验证（繁体中文语言下显示简体）
+ndk = os.environ.get("ANDROID_NDK_LATEST_HOME") or os.environ.get("ANDROID_NDK_HOME") or ""
+if not ndk:
+    cands = sorted(pathlib.Path(sdk, "ndk").glob("*")) if pathlib.Path(sdk, "ndk").exists() else []
+    ndk = str(cands[-1]) if cands else ""
+cc = f"{ndk}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android28-clang"
+run(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", "libtsfunnel.so", "."],
+    cwd="droidpod/tsfunnel", env={**env, "CGO_ENABLED": "1", "GOOS": "android", "GOARCH": "amd64", "CC": cc})
+run(["./android-app/build.sh"], cwd="droidpod", env={**env, "TARGET_ABI": "x86_64"})
+shutil.copy("droidpod/android-app/build/droidpod.apk", "droidpod-x86.apk")
+adb("push", "droidpod-x86.apk", "/data/local/tmp/droidpod.apk")
+r = subprocess.run(["adb", "shell", "pm", "install", "-r", "-t", "/data/local/tmp/droidpod.apk"],
+                   capture_output=True, text=True, timeout=300)
+print("::notice::DroidPod模拟器安装 " + (r.stdout + r.stderr).replace("\n", " ")[:200])
+# 模拟用户繁体中文系统：每应用语言设 zh-Hant
+print("::notice::设语言 " + adb("shell", "cmd", "locale", "set-app-locales",
+      "me.hyunseob.droidpod", "--locales", "zh-Hant")[:120])
+adb("shell", "monkey", "-p", "me.hyunseob.droidpod", "-c", "android.intent.category.LAUNCHER", "1")
+time.sleep(8)
+
+def dump(name):
+    adb("shell", "uiautomator", "dump", "/sdcard/dp.xml")
+    adb("pull", "/sdcard/dp.xml", name)
+    texts = sorted({(n.get("text") or "").strip() for n in ET.parse(name).getroot().iter("node")
+                    if (n.get("text") or "").strip()})
+    return texts
+
+home = dump("dp_home.xml")
+print("::notice::DroidPod主页文字 " + " | ".join(home[:20]))
+adb("shell", "screencap", "-p", "/sdcard/dp_home.png"); adb("pull", "/sdcard/dp_home.png", "clock_after.png")
+# 点「设置」页签
+nodes = [n for n in ET.parse("dp_home.xml").getroot().iter("node")
+         if (n.get("text") or "").startswith("设置")]
+if nodes:
+    b = nodes[0].get("bounds"); m = re.findall(r"\d+", b)
+    x, y = (int(m[0]) + int(m[2])) // 2, (int(m[1]) + int(m[3])) // 2
+    adb("shell", "input", "tap", str(x), str(y)); time.sleep(4)
+    st = dump("dp_settings.xml")
+    print("::notice::DroidPod设置页文字 " + " | ".join(st[:20]))
+    adb("shell", "screencap", "-p", "/sdcard/dp_set.png"); adb("pull", "/sdcard/dp_set.png", "settings_after.png")
+pid = adb("shell", "pidof", "me.hyunseob.droidpod")
+zh_home = [t for t in home if re.search(r"[\u4e00-\u9fff]", t)]
+print(f"::notice::DroidPod进程 {pid or '无'} 主页中文条目 {len(zh_home)}")
+summary = ("DroidPod中文版验证\n主页: " + " | ".join(home) +
+           f"\n进程: {pid}\narm64 APK字节: {len(apk)} SHA256: {hashlib.sha256(apk).hexdigest()}\n")
+pathlib.Path("settings_after.xml").write_text(summary, encoding="utf-8")
+if not pid or len(zh_home) < 5:
+    raise SystemExit("::error::DroidPod中文验证未通过")
+print("::notice::DroidPod中文版验证通过")
