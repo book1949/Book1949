@@ -10,7 +10,11 @@ def run(cmd, cwd=None, env=None, timeout=1800):
     r = subprocess.run(cmd, cwd=cwd, env=e, capture_output=True, text=True, timeout=timeout)
     print((r.stdout or "")[-4000:]); print((r.stderr or "")[-4000:])
     if r.returncode != 0:
-        raise SystemExit(f"::error::命令失败 {' '.join(cmd)} rc={r.returncode}")
+        tail = ((r.stdout or "") + "\n" + (r.stderr or ""))[-2500:]
+        pathlib.Path("settings_after.xml").write_text(tail, encoding="utf-8")
+        msg = tail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error::命令失败 {' '.join(cmd)} rc={r.returncode} {msg}")
+        raise SystemExit(1)
     return r
 
 # 1. 克隆上游并固定到已核查提交
@@ -29,6 +33,7 @@ src_path = root / "app/src/main/res/values/strings.xml"
 text = src_path.read_text(encoding="utf-8")
 seen = []
 def enc(v):
+    v = v.replace("\\'", "'").replace('\\"', '"')
     quoted = len(v) >= 2 and v[0] == '"' and v[-1] == '"'
     core = v[1:-1] if quoted else v
     core = escape(core).replace("'", "\\'").replace('"', '\\"')
@@ -37,7 +42,7 @@ def enc(v):
     return f'"{core}"' if quoted else core
 def repl(m):
     seen.append(m.group(2))
-    return m.group(1) + enc(trans[m.group(2)]) + m.group(3)
+    return m.group(1) + enc(trans[m.group(2)]) + m.group(4)
 new = re.sub(r'(<string\s+name="([^"]+)"[^>]*>)(.*?)(</string>)', repl, text, flags=re.S)
 assert len(seen) == 691 and set(seen) == set(trans), (len(seen), set(trans) - set(seen))
 src_path.write_text(new, encoding="utf-8")
