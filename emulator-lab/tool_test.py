@@ -62,8 +62,18 @@ init.write_text(
     '    }\n'
     '}\n', encoding="utf-8")
 run(["chmod", "+x", "gradlew"], cwd="mobilerun-portal")
+# 上游 CI 用 JDK 17；runner 默认 Java 25 会让旧 Kotlin 插件报错，选已装的 17。
+jdk17 = None
+for pat in ["/usr/lib/jvm/*17*", "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17*/x64",
+            "/opt/hostedtoolcache/Java*/*17*/x64"]:
+    cands = sorted(pathlib.Path("/").glob(pat.lstrip("/")))
+    cands = [c for c in cands if (c / "bin/java").exists()]
+    if cands:
+        jdk17 = str(cands[-1]); break
+print(f"::notice::使用 JDK17 路径 {jdk17}")
+env = {"JAVA_HOME": jdk17} if jdk17 else {}
 run(["./gradlew", "--init-script", str(init), ":app:assembleDebug", "--no-daemon"],
-    cwd="mobilerun-portal")
+    cwd="mobilerun-portal", env=env)
 apks = sorted((root / "app/build/outputs/apk/debug").glob("*.apk"))
 assert len(apks) == 1, apks
 apk_path = apks[0]
